@@ -647,7 +647,12 @@ function initApp() {
   updateCartBadge();
   manageBannerTimer();
   if (start === 'admin') openAdmin();
-  loadRemoteSiteContent().then(changed => {
+  let syncing = false;
+  async function syncPublished(background) {
+    if (syncing || (background && (document.hidden || ADMIN.open || ui.sheet))) return;
+    syncing = true;
+    const changed = await loadRemoteSiteContent(background);
+    syncing = false;
     if (!changed) return;
     if (!CATS.some(c => c.id === ui.prodCat)) ui.prodCat = 'all';
     if (ui.banner >= BANNERS.length) ui.banner = 0;
@@ -656,7 +661,11 @@ function initApp() {
     renderScreen(ui.screen);
     updateCartBadge();
     if (typeof refreshAdminContent === 'function') refreshAdminContent();
-  }).catch(() => {});
+  }
+  syncPublished(false);
+  setInterval(() => syncPublished(true), 45000);
+  document.addEventListener('visibilitychange', () => syncPublished(true));
+  window.addEventListener('online', () => syncPublished(true));
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp);

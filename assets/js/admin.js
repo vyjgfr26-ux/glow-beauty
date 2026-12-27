@@ -43,14 +43,16 @@ function getPath(obj, path) {
   }
   return cur ? cur[parts[parts.length - 1]] : undefined;
 }
-function markDirty() {
+function markDirty(redraw = true) {
   if (!ADMIN.draft) return;
   ADMIN.dirty = true;
-  renderAdmin(true);
+  if (redraw) renderAdmin(true);
+  else if ($('.admin-dirty')) $('.admin-dirty').textContent = '● تغييرات غير منشورة';
 }
 function setAdminError(msg) {
   ADMIN.error = msg || '';
-  renderAdmin();
+  if (msg) toast(msg);
+  else renderAdmin();
 }
 function setAdminLoginError(msg) {
   ADMIN.loginError = msg || '';
@@ -61,33 +63,30 @@ function isAdminOpen() { return ADMIN.open; }
 /* ---------- open / close ---------- */
 function openAdmin() {
   ADMIN.open = true;
-  if (!ADMIN.draft) ADMIN.draft = contentSnapshot();
+  if (!ADMIN.draft || !ADMIN.dirty) ADMIN.draft = contentSnapshot();
   const layer = $('#adminLayer');
   if (layer) { layer.hidden = false; layer.innerHTML = ''; }
   document.body.classList.add('admin-open');
   try { history.replaceState(null, '', '#admin'); } catch (e) {}
-  const pass = adminPass();
-  if (pass) {
-    ADMIN.pass = pass;
-    ADMIN.authed = true;
-    // verify in background
-    adminLogin(pass).then(ok => {
-      if (!ok) { setAdminPass(''); ADMIN.authed = false; ADMIN.draft = null; setAdminLoginError('انتهت الجلسة، أدخل الرمز مرة أخرى'); renderAdmin(); }
-    }).catch(() => {});
-  }
   renderAdmin(true);
+  if (!ADMIN.authed && adminPass()) doAdminLogin(adminPass());
   setTimeout(() => {
     const f = $('#adminPassInput');
     if (f) { try { f.focus({ preventScroll: true }); } catch (e) {} }
   }, 120);
 }
-function doAdminLogin() {
+function doAdminLogin(saved = '') {
   const f = $('#adminPassInput');
   if (!f) return;
-  const pass = f.value.trim();
+  const pass = saved || f.value.trim();
   if (!pass) { setAdminLoginError('أدخل الرمز الخاص بالمتجر'); return; }
+  const button = $('[data-aaction="admin-login"]');
+  if (button.disabled) return;
+  button.disabled = true;
+  button.textContent = 'جارٍ التحقق…';
   adminLogin(pass).then(ok => {
-    if (!ok) { setAdminLoginError('الرمز غير صحيح'); return; }
+    if (!f.isConnected) return;
+    if (!ok) { setAdminPass(''); setAdminLoginError('الرمز غير صحيح'); return; }
     setAdminPass(pass);
     ADMIN.pass = pass;
     ADMIN.authed = true;
@@ -95,14 +94,16 @@ function doAdminLogin() {
     ADMIN.loginError = '';
     renderAdmin();
     toast('تم تسجيل الدخول إلى لوحة التحكم');
-  }).catch(() => setAdminLoginError('تعذّر الاتصال بالخادم'));
+  }).catch(() => { if (f.isConnected) setAdminLoginError('تعذّر الاتصال بالخادم'); });
 }
 function logoutAdmin() {
   setAdminPass('');
   ADMIN.pass = '';
   ADMIN.authed = false;
   ADMIN.draft = null;
-  closeAdmin(false);
+  ADMIN.dirty = false;
+  ADMIN.tab = 'home';
+  closeAdmin(true);
   toast('تم تسجيل الخروج من لوحة التحكم');
 }
 function closeAdmin(restore = true) {
@@ -116,11 +117,12 @@ function closeAdmin(restore = true) {
   document.body.classList.remove('admin-open');
   if (restore) {
     try { history.replaceState(null, '', '#' + ui.screen); } catch (e) {}
+    if (!CATS.some(c => c.id === ui.prodCat)) ui.prodCat = 'all';
     if (typeof go === 'function') go(ui.screen);
   }
 }
 function refreshAdminContent() {
-  if (!ADMIN.open || ADMIN.dirty || !ADMIN.authed) return;
+  if (!ADMIN.open || ADMIN.dirty || ADMIN.editing || !ADMIN.authed) return;
   ADMIN.draft = contentSnapshot();
   renderAdmin(true);
 }
@@ -128,12 +130,12 @@ function refreshAdminContent() {
 /* ---------- rendering ---------- */
 function adminHTML() {
   if (!ADMIN.authed) return loginAdminHTML();
-  return `<div class="admin-shell">
+  return `<div class="admin-shell" ${ADMIN.busy ? 'inert' : ''}>
     <div class="admin-head">
       <div class="admin-top">
-        <div class="admin-brand"><span class="brand-mark"><svg class="emblem"></svg></span><b>لوحة التحكم</b><small>لمسة — متجر العناية والجمال</small></div>
+        <div class="admin-brand"><span class="brand-mark"><svg viewBox="0 0 40 40"><use href="#emblem"/></svg></span><b>لوحة التحكم</b><button type="button" class="mini-btn" data-aaction="admin-logout">تسجيل الخروج</button></div>
         <div class="admin-top-actions">
-          <span class="admin-dirty">${ADMIN.dirty ? '● تغييرات غير منقولة' : '✓ محفوظة'}</span>
+          <span class="admin-dirty">${ADMIN.busy ? 'جارٍ النشر…' : ADMIN.dirty ? '● تغييرات غير منشورة' : '✓ محفوظة'}</span>
           <button type="button" class="btn btn-ghost btn-sm" data-aaction="admin-view">عرض الموقع</button>
           <button type="button" class="btn btn-primary btn-sm" data-aaction="admin-save" ${ADMIN.busy ? 'disabled' : ''}>حفظ ونشر</button>
         </div>
@@ -150,7 +152,7 @@ function adminHTML() {
 function loginAdminHTML() {
   return `<div class="admin-login">
       <div class="admin-login-card card">
-        <div class="admin-login-brand"><span class="brand-mark"><svg class="emblem"></svg></span><b>لوحة التحكم</b><small>لمسة — متجر العناية والجمال</small></div>
+        <div class="admin-login-brand"><span class="brand-mark"><svg viewBox="0 0 40 40"><use href="#emblem"/></svg></span><b>لوحة التحكم</b><small>لمسة — متجر العناية والجمال</small></div>
         <div class="admin-field"><label>رمز الدخول</label><input class="input" id="adminPassInput" type="password" autocomplete="off" value=""></div>
         ${ADMIN.loginError ? `<div class="admin-error">${esc(ADMIN.loginError)}</div>` : ''}
         <button type="button" class="btn btn-primary btn-block" data-aaction="admin-login">دخول إلى لوحة التحكم</button>
@@ -207,19 +209,30 @@ function homeTabHTML() {
       ${fieldRow('كلمة مزينة داخل السطر الثاني', textInput('hero.titleEm', h.titleEm))}
       ${fieldRow('الوصف', textArea('hero.subtitle', h.subtitle, 2), true)}
     </div>
-    ${imagePickerHTML('hero', h, 'hero')}
+    ${imagePickerHTML('hero', h, 'اختر صورة الواجهة أو إحدى الرسومات الجاهزة')}
   </div>
   <div class="admin-card">
     <h4 class="admin-sec-title">نصوص الأقسام والإحصائيات</h4>
-    <div class="admin-grid2">${secPairs.map(([k, v]) => fieldRow(k, textInput('sections.' + k, v))).join('')}</div>
+    <div class="admin-grid2">${secPairs.map(([k, v]) => fieldRow(sectionLabels[k], textInput('sections.' + k, v))).join('')}</div>
     <h4 class="admin-sec-title">منتجات توصى بها في «منتجات موصى بها لك»</h4>
     <p class="admin-note">اختر من بين المنتجات لعرضها في هذا القسم (حد أقصى 8).</p>
     <div class="admin-check-grid">
-      ${PRODUCTS.map(p => `<label class="admin-check ${d.sections.recIds.indexOf(p.id) >= 0 ? 'on' : ''}"><input type="checkbox" data-afield="sections.recIds" data-multi="1" value="${p.id}">${esc(p.name)}</label>`).join('')}
+      ${productChecks('sections.recIds', d.sections.recIds)}
     </div>
   </div>`;
 }
 
+const sectionLabels = {
+  routineTitle:'عنوان الروتين', weekTitle:'عنوان التقدم الأسبوعي', weekSub:'وصف التقدم الأسبوعي', recTitle:'عنوان التوصيات',
+  productsBadge:'شارة المنتجات', productsTitle1:'عنوان المنتجات الأول', productsTitle2:'عنوان المنتجات الثاني', productsSubtitle:'وصف المنتجات',
+  collectionsTitle:'عنوان المجموعات', collectionsSubtitle:'وصف المجموعات', showroomBadge:'شارة المعرض', showroomTitle1:'عنوان المعرض الأول', showroomTitle2:'عنوان المعرض الثاني', showroomSubtitle:'وصف المعرض'
+};
+function productChecks(path, ids) {
+  return ADMIN.draft.products.map(p => {
+    const on = ids.includes(p.id);
+    return `<label class="admin-check ${on ? 'on' : ''}"><input type="checkbox" ${path === 'items' ? 'data-efield' : 'data-afield'}="${path}" data-multi="1" value="${p.id}" ${on ? 'checked' : ''}>${esc(p.name)}</label>`;
+  }).join('');
+}
 function productsTabHTML() {
   const d = ADMIN.draft;
   return `
@@ -250,7 +263,7 @@ function catsTabHTML() {
     </div>
     ${d.cats.map((c, i) => `
     <div class="admin-row">
-      <span class="admin-thumb cat-thumb">${ic(c.icon)}</span>
+      <span class="admin-thumb cat-thumb">${c.img || c.art ? media(c) : ic(c.icon)}</span>
       <span class="admin-row-info"><b>${esc(c.label)}</b><small>المعرّف: ${esc(c.id)}</small></span>
       <span class="admin-row-actions">
         <button type="button" class="mini-btn" data-aaction="admin-edit" data-type="cat" data-idx="${i}">تعديل</button>
@@ -309,11 +322,11 @@ function settingsTabHTML() {
       <div class="admin-field"><label>الرمز الجديد</label><input class="input" id="adminNewPass" type="password" autocomplete="off" value=""></div>
       <div class="admin-field"><label>تأكيد الجديد</label><input class="input" id="adminNewPass2" type="password" autocomplete="off" value=""></div>
     </div>
-    <button type="button" class="btn btn-primary" data-aaction="admin-change-pass">حفظ الرمص الجديد</button>
+    <button type="button" class="btn btn-primary" data-aaction="admin-change-pass">حفظ الرمز الجديد</button>
   </div>
   <div class="admin-card">
     <h4 class="admin-sec-title">${ic('i-rotate')} استعادة المحتوى الافتراضي</h4>
-    <p class="admin-note">سيقوم بإزالة جميع التغييرات عبر لوحة التحكم وتعود الموقع إلى الافتراضي.</p>
+    <p class="admin-note">ستُحذف التعديلات والصور المنشورة ويعود المتجر إلى محتواه الأصلي لجميع الزوار.</p>
     <button type="button" class="btn btn-ghost" data-aaction="admin-reset">استعادة الافتراضي</button>
   </div>
   <div class="admin-card">
@@ -336,7 +349,7 @@ function tabHTML(tab) {
 
 /* ---------- image picker ---------- */
 function imagePickerHTML(target, obj, nameHint) {
-  const preview = obj && obj.img ? `<img class="img-art" src="${obj.img}" alt="">` : art(obj && obj.art ? obj.art : 'art-gift');
+  const preview = obj.icon && !obj.img && !obj.art ? ic(obj.icon) : media(obj);
   return `<div class="img-picker">
     <div class="img-picker-preview">${preview}</div>
     <div class="img-picker-side">
@@ -392,8 +405,9 @@ function editorHTML() {
   } else if (t === 'cat') {
     body = `
     <div class="admin-field">${fieldRow('اسم القسم', editTextInput('label', d.label))}</div>
-    ${fieldRow('الأيقون', `<select class="input" data-efield="icon">${CAT_ICONS.map(i => `<option value="${esc(i.id)}" ${i.id === d.icon ? 'selected' : ''}>${esc(i.label)}</option>`).join('')}</select>`)}
-    ${imagePickerHTML('editor', {}, 'لا يوجد صورة للقسم')}
+    ${fieldRow('الأيقونة', `<select class="input" data-efield="icon">${CAT_ICONS.map(i => `<option value="${esc(i.id)}" ${i.id === d.icon ? 'selected' : ''}>${esc(i.label)}</option>`).join('')}</select>`)}
+    ${imagePickerHTML('editor', d, 'صورة القسم اختياريّة، وتظهر بدل الأيقونة')}
+    <button type="button" class="mini-btn" data-aaction="admin-use-icon">استخدام الأيقونة فقط</button>
     <div class="admin-modal-actions">
       <button type="button" class="btn btn-ghost" data-aaction="admin-edit-close">إلغاء</button>
       <button type="button" class="btn btn-primary" data-aaction="admin-editor-save">حفظ القسم</button>
@@ -413,7 +427,7 @@ function editorHTML() {
       <button type="button" class="btn btn-primary" data-aaction="admin-editor-save">حفظ البانر</button>
     </div>`;
   } else if (t === 'collection') {
-    const itemBoxes = PRODUCTS.map(p => `<label class="admin-check ${d.items.indexOf(p.id) >= 0 ? 'on' : ''}"><input type="checkbox" data-efield="items" data-multi="1" value="${p.id}">${esc(p.name)}</label>`).join('');
+    const itemBoxes = productChecks('items', d.items);
     body = `
     <div class="admin-grid2">
       ${fieldRow('الاسم', editTextInput('name', d.name))}
@@ -459,20 +473,21 @@ function openEditor(type, idx) {
 }
 function validateEditor() {
   const d = ADMIN.editing.data;
-  if (!d) return true;
-  if (d.type === 'product') {
+  const {type, idx} = ADMIN.editing;
+  if (type === 'product' || type === 'collection') {
     if (!String(d.name || '').trim()) throw new Error('الاسم مطلوب');
     if (!Number(d.price) || Number(d.price) < 1) throw new Error('السعر يجب أن يكون أكبر من صفر');
   }
-  if (d.type === 'cat') {
+  if (type === 'cat') {
     if (!String(d.label || '').trim()) throw new Error('اسم القسم مطلوب');
   }
-  if (d.type === 'banner') {
-    if (!String(d.small || '').trim() && !String(d.big || '').trim() && !String(d.text || '').trim()) throw new Error('نص أو عنوان مطلوب');
+  if (type === 'banner') {
+    if (!d.small.trim() && !d.big.trim()) throw new Error('أدخل عنوان البانر');
+    if (idx < 0 && ADMIN.draft.banners.length >= 6) throw new Error('الحد الأقصى 6 بانرات');
   }
-  if (d.type === 'collection') {
-    if (!String(d.name || '').trim()) throw new Error('الاسم مطلوب');
-    if (!Number(d.price) || Number(d.price) < 1) throw new Error('السعر يجب أن يكون أكبر من صفر');
+  if (type === 'collection') {
+    if (idx < 0 && ADMIN.draft.collections.length >= 12) throw new Error('الحد الأقصى 12 مجموعة');
+    if (!d.items.length) throw new Error('اختر منتجًا واحدًا على الأقل');
   }
   return true;
 }
@@ -486,7 +501,6 @@ function adminEditorSave() {
     if (ADMIN.editing.idx >= 0 && ADMIN.editing.idx < arr.length) {
       arr[ADMIN.editing.idx] = d;
     } else {
-      if (!arr) { arr = []; ADMIN.draft[key] = arr; }
       arr.push(d);
     }
     ADMIN.editing = null;
@@ -502,11 +516,11 @@ function confirmModalHTML() {
   const target = ADMIN.confirm.idx >= 0 ? (ADMIN.draft[ADMIN_LIST_KEY[kind]] || [])[ADMIN.confirm.idx] : null;
   return `<div class="admin-modal-wrap">
     <div class="admin-modal confirm">
-      <h4>${kind === 'product' ? 'حذف المنتج؟' : kind === 'cat' ? 'حذف القسم؟' : kind === 'banner' ? 'حذف البانر؟' : 'حذف المجموعة؟'}</h4>
-      <p class="admin-note">هذا الإجراء لا يمكن التراجع${target ? ` («${esc(target.name || target.label || target.small || target.big || '')}»)` : ''}.</p>
+      <h4>${kind === 'reset' ? 'استعادة المحتوى الأصلي؟' : 'تأكيد الحذف'}</h4>
+      <p class="admin-note">${target ? `سيُحذف «${esc(target.name || target.label || target.small || target.big || '')}» عند النشر.` : 'ستُزال كل التعديلات فورًا لجميع الزوار، ولا يمكن التراجع.'}</p>
       <div class="admin-modal-actions">
         <button type="button" class="btn btn-ghost" data-aaction="admin-confirm-no">إلغاء</button>
-        <button type="button" class="btn btn-danger" data-aaction="admin-confirm-yes">نعم، احذفه</button>
+        <button type="button" class="btn btn-danger" data-aaction="admin-confirm-yes">${kind === 'reset' ? 'استعادة الآن' : 'حذف'}</button>
       </div>
     </div>
   </div>`;
@@ -518,8 +532,14 @@ function performDelete(kind, idx) {
   if (kind === 'product' && arr.length <= 1) { setAdminError('لا يمكن حذف المنتج الوحيد'); return; }
   if (kind === 'cat' && arr.length <= 1) { setAdminError('لا يمكن حذف القسم الوحيد'); return; }
   if (kind === 'cat') {
-    const used = (ADMIN.draft.products || []).some(p => p.cat === arr[idx].id);
-    if (used) { setAdminError('لا يمكن حذف هذا القسم لأنه يحتوي منتجات'); return; }
+    const used = [...ADMIN.draft.products, ...ADMIN.draft.banners].some(p => p.cat === arr[idx].id);
+    if (used) { setAdminError('انقل المنتجات والبانرات المرتبطة بالقسم أولًا'); return; }
+  }
+  if (kind === 'product') {
+    const id = arr[idx].id;
+    if (ADMIN.draft.collections.some(c => c.items.length === 1 && c.items.includes(id))) return setAdminError('أضف منتجًا بديلًا للمجموعة أولًا');
+    for (const c of ADMIN.draft.collections) c.items = c.items.filter(x => x !== id);
+    ADMIN.draft.sections.recIds = ADMIN.draft.sections.recIds.filter(x => x !== id);
   }
   if (kind === 'banner' && arr.length <= 1) { setAdminError('لا يمكن حذف البانر الوحيد'); return; }
   if (kind === 'collection' && arr.length <= 1) { setAdminError('لا يمكن حذف المجموعة الوحيدة'); return; }
@@ -553,19 +573,20 @@ function onAdminClick(e) {
       if (ADMIN.confirm) { const c = ADMIN.confirm; if (c.kind === 'reset') doResetContent(); else performDelete(c.kind, c.idx); }
       break;
     case 'admin-confirm-no': ADMIN.confirm = null; renderAdmin(); break;
-    case 'admin-reset': doResetContent(); break;
+    case 'admin-reset': ADMIN.confirm = {kind:'reset', idx:-1}; renderAdmin(); break;
+    case 'admin-use-icon': Object.assign(ADMIN.editing.data, {img:'', art:''}); renderAdmin(true); break;
     case 'admin-pick-art': {
       const target = el.dataset.target;
       if (target === 'hero') { setPath(ADMIN.draft, 'hero.img', ''); setPath(ADMIN.draft, 'hero.art', el.dataset.art); }
       else if (ADMIN.editing) { setPath(ADMIN.editing.data, 'img', ''); setPath(ADMIN.editing.data, 'art', el.dataset.art); }
-      markDirty(); renderAdmin(true);
+      if (target === 'hero') markDirty(); else renderAdmin(true);
       break;
     }
     case 'admin-img-clear': {
       const target = el.dataset.target;
       if (target === 'hero') setPath(ADMIN.draft, 'hero.img', '');
       else if (ADMIN.editing) setPath(ADMIN.editing.data, 'img', '');
-      markDirty(); renderAdmin(true);
+      if (target === 'hero') markDirty(); else renderAdmin(true);
       break;
     }
   }
@@ -575,15 +596,16 @@ function changePassForm() {
   const newp = $('#adminNewPass');
   const n2 = $('#adminNewPass2');
   if (!oldp || !newp || !n2) return;
-  if (newp.value !== n2.value) { setAdminError('الرمص الجديدين غير متطابقين'); return; }
-  if (newp.value.length < 6) { setAdminError('الرمص الجديد يجب أن يكون 6 أحرف على الأقل'); return; }
+  if (newp.value !== n2.value) { setAdminError('تأكيد الرمز غير مطابق'); return; }
+  if (newp.value !== newp.value.trim()) return setAdminError('احذف المسافات من بداية الرمز ونهايته');
+  if (newp.value.length < 6) { setAdminError('الرمز الجديد يجب أن يكون 6 أحرف على الأقل'); return; }
   changeAdminPass(oldp.value.trim(), newp.value).then(ok => {
-    if (!ok) { setAdminError('الرمص القديم غير صحيح'); return; }
+    if (!ok) { setAdminError('الرمز القديم غير صحيح'); return; }
     setAdminPass(newp.value);
     ADMIN.pass = newp.value;
     setAdminError('');
     toast('تم تغيير رمز الدخول');
-  }).catch(() => setAdminError('تعذّر الاتصال بالخادم'));
+  }).catch(e => setAdminError(e.code === '28000' ? 'الرمز القديم غير صحيح' : 'تعذّر الاتصال بالخادم'));
 }
 function saveAdmin() {
   if (!ADMIN.authed || !ADMIN.draft) return;
@@ -594,11 +616,12 @@ function saveAdmin() {
     applySiteContent(data);
     cacheSiteContent(data);
     ADMIN.dirty = false;
-    toast('تم النشر — تغييراتك لاحقًا للموقع');
+    ADMIN.draft = contentSnapshot();
+    toast('تم نشر التغييرات على المتجر');
     renderAdmin();
   }).catch(e => {
     setAdminError('تعذّر النشر: ' + (e.message || 'خطأ'));
-    if (e && e.status === 401) {
+    if (e && (e.status === 401 || e.code === '28000')) {
       setAdminPass('');
       ADMIN.pass = '';
       ADMIN.authed = false;
@@ -645,8 +668,12 @@ function onAdminInput(e) {
     if (!Array.isArray(list)) return;
     const id = t.value;
     if (t.type === 'checkbox') {
+      const limit = path === 'items' ? 12 : 8;
+      if (t.checked && list.length >= limit) { t.checked = false; return setAdminError('الحد الأقصى ' + limit + ' منتجات'); }
       if (t.checked) { if (list.indexOf(id) < 0) list.push(id); }
       else { const i = list.indexOf(id); if (i >= 0) list.splice(i, 1); }
+      t.closest('label').classList.toggle('on', t.checked);
+      if (targetObj === ADMIN.draft) markDirty(false);
     }
     return;
   }
@@ -655,7 +682,7 @@ function onAdminInput(e) {
     v = v.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8);
   }
   setPath(targetObj, path, v);
-  markDirty();
+  if (targetObj === ADMIN.draft) markDirty(false);
 }
 function onAdminChange(e) {
   if (!ADMIN.open || !e.target.closest('#adminLayer')) return;
@@ -708,16 +735,18 @@ async function compressImage(file) {
   });
 }
 async function handleAdminImage(target, file) {
+  const owner = target === 'hero' ? ADMIN.draft.hero : ADMIN.editing.data;
   const img = await compressImage(file);
+  if (owner !== (target === 'hero' ? ADMIN.draft?.hero : ADMIN.editing?.data)) return;
   if (!img) { setAdminError('تعذّر معالجة الصورة (استخدم JPG/PNG/WebP)'); return; }
   if (target === 'hero') setPath(ADMIN.draft, 'hero.img', img);
   else if (ADMIN.editing) setPath(ADMIN.editing.data, 'img', img);
-  markDirty();
-  renderAdmin(true);
+  if (target === 'hero') markDirty(); else renderAdmin(true);
 }
 
 /* ---------- bootstrap wiring ---------- */
 function initAdmin() {
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'adminPassInput') doAdminLogin(); });
   document.addEventListener('click', onAdminClick);
   document.addEventListener('input', onAdminInput);
   document.addEventListener('change', onAdminChange);

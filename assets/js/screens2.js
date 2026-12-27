@@ -26,7 +26,7 @@ function renderProducts() {
   </div>
 
   <div class="cats" role="tablist" aria-label="أقسام المنتجات">
-    ${CATS.map(c => `<button type="button" class="chip ${ui.prodCat === c.id ? 'active' : ''}" data-action="set-cat" data-cat="${c.id}" role="tab" aria-selected="${ui.prodCat === c.id}">${ic(c.icon)} ${c.label}</button>`).join('')}
+    ${CATS.map(c => `<button type="button" class="chip ${ui.prodCat === c.id ? 'active' : ''}" data-action="set-cat" data-cat="${c.id}" role="tab" aria-selected="${ui.prodCat === c.id}">${c.img || c.art ? media(c, 'cat-image') : ic(c.icon)} ${esc(c.label)}</button>`).join('')}
   </div>
 
   <div id="bannerBox"></div>

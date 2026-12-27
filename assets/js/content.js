@@ -154,7 +154,7 @@ function normalizeSite(raw) {
       const label = str(c.label, '', 40).trim();
       if (!label) return;
       seen.add(id);
-      cats.push({ id, label, icon: ICON_IDS.has(c.icon) ? c.icon : 'i-leaf' });
+      cats.push({ id, label, icon: ICON_IDS.has(c.icon) ? c.icon : 'i-leaf', img: safeImg(c.img), art: ART_IDS.has(c.art) ? c.art : '' });
     });
   }
   if (!cats.length) cats = d.cats.map(cloneJSON);
@@ -331,15 +331,25 @@ async function changeAdminPass(oldPass, newPass) {
 }
 
 /* Fetch published content. Returns true when the effective site changed. */
-async function loadRemoteSiteContent() {
+let publishedRevision;
+async function loadRemoteSiteContent(checkRevision = false) {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/lamsa_content?id=eq.main&select=data`, {
+    const url = `${SUPABASE_URL}/rest/v1/lamsa_content?id=eq.main&select=updated_at`;
+    const before = SITE;
+    if (checkRevision && publishedRevision !== undefined) {
+      const check = await fetch(url, { headers: sbHeaders(), cache:'no-store' });
+      if (!check.ok || ((await check.json())[0]?.updated_at || null) === publishedRevision) return false;
+    }
+    const res = await fetch(url + ',data', {
       headers: sbHeaders(), cache: 'no-store'
     });
     if (!res.ok) return false;
     const rows = await res.json();
-    if (!Array.isArray(rows) || !rows.length || !rows[0].data) return false;
-    const norm = normalizeSite(rows[0].data);
+    if (!Array.isArray(rows) || before !== SITE) return false;
+    if (checkRevision && (ADMIN.open || ui.sheet || document.activeElement?.matches('input,textarea'))) return false;
+    publishedRevision = rows[0]?.updated_at || null;
+    // Reset deletes the remote row; a successful empty read supersedes the cache.
+    const norm = normalizeSite(rows.length ? rows[0].data : defaultSiteContent());
     const changed = JSON.stringify(norm) !== JSON.stringify(SITE);
     applySiteContent(norm);
     cacheSiteContent(norm);
