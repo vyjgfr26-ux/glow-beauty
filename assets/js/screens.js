@@ -1,5 +1,4 @@
 /* ===== لمسة — Screens part 1: shared card, Home & Favorites ===== */
-const BEST_IDS = ['cream', 'serum', 'tube'];
 const PETALS = `
   <span class="petal p1"><svg viewBox="0 0 40 40"><use href="#petal-shape"/></svg></span>
   <span class="petal p2"><svg viewBox="0 0 40 40"><use href="#petal-shape"/></svg></span>`;
@@ -15,7 +14,7 @@ function productCardHTML(p, variant = 'grid') {
   return `<article class="pcard" data-card="${p.id}">
     <div class="pcard-media">
       ${favBtn}${badge}
-      <button type="button" class="p-art" data-action="open-product" data-id="${p.id}" aria-label="عرض تفاصيل ${esc(p.name)}">${art(p.art)}</button>
+      <button type="button" class="p-art" data-action="open-product" data-id="${p.id}" aria-label="عرض تفاصيل ${esc(p.name)}">${media(p)}</button>
     </div>
     <div class="pcard-body">
       <h3 class="pcard-title"><button type="button" data-action="open-product" data-id="${p.id}">${esc(p.name)}</button></h3>
@@ -28,51 +27,56 @@ function productCardHTML(p, variant = 'grid') {
 
 /* ---------- HOME ---------- */
 function renderHome() {
+  const hero = SITE.hero;
+  const sec = SITE.sections;
   const steps = ROUTINE_STEPS.map((s, i) => {
     const done = !!state.routine[i];
     return `<div class="routine-row ${done ? 'done' : ''}">
-      <div class="r-thumb">${art(s.art)}</div>
+      <div class="r-thumb">${media(routineItem(s))}</div>
       <div class="r-info">
-        <h3>${s.title}</h3>
-        <p>${s.sub}</p>
-        <span class="r-mins">${ic('i-clock')} ${s.mins}</span>
+        <h3>${esc(s.title)}</h3>
+        <p>${esc(s.sub)}</p>
+        <span class="r-mins">${ic('i-clock')} ${esc(s.mins)}</span>
       </div>
       ${done
-        ? `<button type="button" class="r-check" data-action="routine-step" data-i="${i}" aria-pressed="true" aria-label="إلغاء إكمال ${s.title}">${ic('i-check')}</button>`
-        : `<button type="button" class="btn btn-primary r-start" data-action="routine-step" data-i="${i}" aria-label="ابدئي ${s.title}">ابدئي ${ic('i-chev-left')}</button>`}
+        ? `<button type="button" class="r-check" data-action="routine-step" data-i="${i}" aria-pressed="true" aria-label="إلغاء إكمال ${esc(s.title)}">${ic('i-check')}</button>`
+        : `<button type="button" class="btn btn-primary r-start" data-action="routine-step" data-i="${i}" aria-label="ابدئي ${esc(s.title)}">ابدئي ${ic('i-chev-left')}</button>`}
     </div>`;
   }).join('');
   const week = state.weekDone;
   const pct = Math.round((week / 7) * 100);
-  const recIds = ['lip', 'cream', 'serum', 'tube'];
+  const recIds = (sec.recIds && sec.recIds.length) ? sec.recIds : PRODUCTS.slice(0, 4).map(p => p.id);
+  const recProducts = recIds.map(id => PRODUCTS.find(p => p.id === id)).filter(Boolean).slice(0, 6);
+  const heroLine2 = `${esc(hero.title2)}${hero.titleEm ? `${hero.title2 ? ' ' : ''}<em>${esc(hero.titleEm)}</em>` : ''}`.trim();
+  const heroTitle = [esc(hero.title1), heroLine2].filter(Boolean).join('<br>');
 
   return `
   <div class="hero hero-home">
     ${PETALS}
     <span class="sparkle" style="top:9%;left:36%;width:15px;height:15px">${ic('i-sparkle')}</span>
-    <div class="hero-art">${art('art-hero')}</div>
+    <div class="hero-art">${media({ art: hero.art, img: hero.img, name: 'صورة القسم الرئيسي' })}</div>
     <div class="hero-copy">
-      <span class="eyebrow">${ic('i-sparkle')} روتين اليوم</span>
-      <h1>طلتك أجمل<br>في <em>3 خطوات</em></h1>
-      <p>اكتشفي روتينك اليومي واحصلي على بشرة تليق بجمالك</p>
+      <span class="eyebrow">${ic('i-sparkle')} ${esc(hero.badge)}</span>
+      <h1>${heroTitle}</h1>
+      <p>${esc(hero.subtitle)}</p>
     </div>
   </div>
 
-  <section class="routine-card card" aria-label="روتين اليوم">
+  <section class="routine-card card" aria-label="${esc(sec.routineTitle)}">
     <div class="routine-head">
-      <div class="routine-title"><span class="routine-ico">${ic('i-check-circle')}</span> روتين اليوم</div>
+      <div class="routine-title"><span class="routine-ico">${ic('i-check-circle')}</span> ${esc(sec.routineTitle)}</div>
       <span class="date-chip">${ic('i-clock')} ${todayAr()}</span>
     </div>
     ${steps}
   </section>
 
-  <section class="week-card" aria-label="تقدمك هذا الأسبوع">
+  <section class="week-card" aria-label="${esc(sec.weekTitle)}">
     <div class="week-body">
       <div class="week-top">
         <div class="week-count">${week}<small>/7</small></div>
         <div class="week-title">
-          <h3>تقدمك هذا الأسبوع</h3>
-          <p class="sub">استخدمي منتجاتك اليومية</p>
+          <h3>${esc(sec.weekTitle)}</h3>
+          <p class="sub">${esc(sec.weekSub)}</p>
         </div>
       </div>
       <div class="week-bar-row">
@@ -83,12 +87,12 @@ function renderHome() {
     <div class="week-art">${art('art-heart')}</div>
   </section>
 
-  <section aria-label="منتجات موصى بها لك">
+  <section aria-label="${esc(sec.recTitle)}">
     <div class="section-head">
-      <h2>منتجات موصى بها لك</h2>
+      <h2>${esc(sec.recTitle)}</h2>
       <button type="button" class="link-btn" data-action="go-products">عرض الكل ${ic('i-chev-left')}</button>
     </div>
-    <div class="rec-scroll">${recIds.map(id => productCardHTML(PRODUCTS.find(p => p.id === id), 'rec')).join('')}</div>
+    <div class="rec-scroll">${recProducts.map(p => productCardHTML(p, 'rec')).join('')}</div>
   </section>`;
 }
 
@@ -96,7 +100,7 @@ function renderHome() {
 function favRowHTML(p) {
   return `<div class="fav-row">
     <div class="fav-media">
-      ${art(p.art)}
+      ${media(p)}
       <button type="button" class="heart-btn fav-on" data-action="toggle-fav" data-id="${p.id}" aria-pressed="true" aria-label="إزالة ${esc(p.name)} من المفضلة">${ic('i-heart')}</button>
     </div>
     <div class="fav-info">

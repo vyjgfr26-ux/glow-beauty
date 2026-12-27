@@ -402,6 +402,7 @@ function submitCheckout(form) {
 
 /* ---------- click delegation ---------- */
 function onClick(e) {
+  if (e.target.closest && e.target.closest('#adminLayer')) return;
   const el = e.target.closest('[data-action]');
   if (!el) return;
   const a = el.dataset.action;
@@ -474,6 +475,7 @@ function onClick(e) {
     case 'open-notifications': openSheet('notifications'); break;
     case 'open-help': openSheet('help'); break;
     case 'open-rewards': openSheet('rewards'); break;
+    case 'open-admin': openAdmin(); break;
 
     case 'qty-inc': setQty(el.dataset.id, 1); break;
     case 'qty-dec': setQty(el.dataset.id, -1); break;
@@ -590,6 +592,7 @@ function focusAddressForm() {
 
 /* ---------- input & submit delegation ---------- */
 function onInput(e) {
+  if (e.target.closest && e.target.closest('#adminLayer')) return;
   const t = e.target;
   if (!t || !t.id) return;
   if (t.classList && t.classList.contains('input')) t.classList.remove('err');
@@ -610,6 +613,7 @@ function onInput(e) {
   }
 }
 function onSubmit(e) {
+  if (e.target.closest && e.target.closest('#adminLayer')) return;
   const form = e.target.closest('form[data-form]');
   if (!form) return;
   e.preventDefault();
@@ -618,6 +622,7 @@ function onSubmit(e) {
   if (FORMS[kind]) FORMS[kind](form);
 }
 function onKeydown(e) {
+  if (e.target.closest && e.target.closest('#adminLayer')) return;
   if (e.key === 'Escape' && ui.sheet) { e.preventDefault(); closeSheet(); return; }
   if (e.key === 'Enter' && e.target && e.target.id === 'searchInput') { e.preventDefault(); e.target.blur(); }
 }
@@ -630,6 +635,8 @@ function initApp() {
   document.addEventListener('keydown', onKeydown);
   window.addEventListener('hashchange', () => {
     const s = location.hash.replace('#', '');
+    if (s === 'admin') { openAdmin(); return; }
+    if (typeof isAdminOpen === 'function' && isAdminOpen()) closeAdmin(false);
     if (SCREENS.includes(s) && s !== ui.screen) { closeSheet(); go(s); }
   });
   const start = location.hash.replace('#', '');
@@ -639,6 +646,17 @@ function initApp() {
   renderScreen(ui.screen);
   updateCartBadge();
   manageBannerTimer();
+  if (start === 'admin') openAdmin();
+  loadRemoteSiteContent().then(changed => {
+    if (!changed) return;
+    if (!CATS.some(c => c.id === ui.prodCat)) ui.prodCat = 'all';
+    if (ui.banner >= BANNERS.length) ui.banner = 0;
+    if (ui.view3d >= VIEWS_3D.length) ui.view3d = 0;
+    if (ui.sheet) { renderSheet(); }
+    renderScreen(ui.screen);
+    updateCartBadge();
+    if (typeof refreshAdminContent === 'function') refreshAdminContent();
+  }).catch(() => {});
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp);

@@ -20,7 +20,7 @@ SHEETS.orders = function () {
     ? orders.map(o => {
         const delivered = o.status === 'delivered';
         return `<button type="button" class="order-row" data-action="open-order" data-id="${esc(o.id)}">
-          <span class="or-media">${art(firstArtOfOrder(o))}</span>
+          <span class="or-media">${media(firstItemOfOrder(o))}</span>
           <span class="or-info">
             <b>طلب <span dir="ltr">#${esc(o.id)}</span></b>
             <small>${ordersCountText(o)} · ${esc(o.date)}</small>
@@ -45,7 +45,7 @@ SHEETS.order = function (id) {
     if (!p) return '';
     const qty = it.qty || 1;
     return `<div class="order-item-row">
-      <span class="oi-media">${art(p.art)}</span>
+      <span class="oi-media">${media(p)}</span>
       <span class="oi-info"><b>${esc(p.name)}</b><small>الكمية: <span dir="ltr">${qty} × ${p.price} ر.س</span></small></span>
       <span class="oi-price">${p.price * qty} ر.س</span>
     </div>`;

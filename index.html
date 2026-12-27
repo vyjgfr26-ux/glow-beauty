@@ -37,14 +37,14 @@
     <section class="screen" data-screen="home" id="screen-home" aria-label="الرئيسية"></section>
     <section class="screen" data-screen="products" id="screen-products" aria-label="المنتجات" hidden></section>
     <section class="screen" data-screen="favorites" id="screen-favorites" aria-label="المفضلة" hidden></section>
-    <section class="screen" data-screen="showroom" id="screen-showroom" aria-label="المعرض ثلاثي الأبعاد" hidden></section>
+    <section class="screen" data-screen="showroom" id="screen-showroom" aria-label="عرض المنتجات" hidden></section>
     <section class="screen" data-screen="account" id="screen-account" aria-label="حسابي" hidden></section>
   </main>
 
   <nav class="bottom-nav" aria-label="التنقل الرئيسي">
     <button type="button" class="nav-item" data-action="nav" data-screen="home"><svg class="ic"><use href="#i-home"/></svg><span>الرئيسية</span></button>
     <button type="button" class="nav-item" data-action="nav" data-screen="products"><svg class="ic"><use href="#i-bag"/></svg><span>المنتجات</span></button>
-    <button type="button" class="nav-item" data-action="nav" data-screen="showroom"><svg class="ic"><use href="#i-cube"/></svg><span>المعرض ثلاثي الأبعاد</span></button>
+    <button type="button" class="nav-item" data-action="nav" data-screen="showroom"><svg class="ic"><use href="#i-cube"/></svg><span>عرض المنتجات</span></button>
     <button type="button" class="nav-item" data-action="nav" data-screen="favorites"><svg class="ic"><use href="#i-heart"/></svg><span>المفضلة</span></button>
     <button type="button" class="nav-item" data-action="nav" data-screen="account"><svg class="ic"><use href="#i-user"/></svg><span>حسابي</span></button>
   </nav>
@@ -61,6 +61,7 @@
   <div class="sheet-body" id="sheetBody"></div>
 </section>
 
+<div class="admin-layer" id="adminLayer" hidden aria-label="لوحة تحكم الموقع"></div>
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
 <noscript><p style="text-align:center;padding:24px">يرجى تفعيل الجافاسكربت لتشغيل المتجر.</p></noscript>
@@ -70,11 +71,13 @@
 <script src="assets/js/sprite-art2.js"></script>
 <script src="assets/js/sprite-art3.js"></script>
 <script src="assets/js/data.js"></script>
+<script src="assets/js/content.js"></script>
 <script src="assets/js/core.js"></script>
 <script src="assets/js/screens.js"></script>
 <script src="assets/js/screens2.js"></script>
 <script src="assets/js/sheets.js"></script>
 <script src="assets/js/sheets2.js"></script>
+<script src="assets/js/admin.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

@@ -72,7 +72,7 @@ SHEETS.cart = function () {
     };
   }
   const lines = t.lines.map(l => `<div class="cart-item">
-    <div class="cart-media">${art(l.art)}</div>
+    <div class="cart-media">${media(l)}</div>
     <div class="cart-info">
       <h4>${esc(l.name)}</h4>
       <p class="c-sub">${esc(l.short || '')}</p>
@@ -188,7 +188,7 @@ SHEETS.product = function (id) {
   const body = `<div class="pd-media">
       ${p.badge ? `<span class="badge pcard-badge">${ic('i-sparkle')} ${esc(p.badge)}</span>` : ''}
       <button type="button" class="heart-btn ${on ? 'fav-on' : ''}" data-action="toggle-fav" data-id="${p.id}" aria-pressed="${on}" aria-label="${on ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}" style="top:10px;right:10px;width:36px;height:36px">${ic('i-heart')}</button>
-      ${art(p.art)}
+      ${media(p)}
     </div>
     <div class="pd-head">
       <div>
@@ -201,7 +201,7 @@ SHEETS.product = function (id) {
     <span class="pd-stock">${ic('i-check-circle')} متوفر — جاهز للشحن</span>
     <p class="pd-desc">${esc(p.desc)}</p>
     <h4 class="pd-sec-title">${ic('i-heart')} لماذا ستحبينه؟</h4>
-    <ul class="pd-benefits">${p.benefits.map(b => `<li>${ic('i-check')} ${esc(b)}</li>`).join('')}</ul>
+    <ul class="pd-benefits">${(p.benefits || []).map(b => `<li>${ic('i-check')} ${esc(b)}</li>`).join('')}</ul>
     <h4 class="pd-sec-title">${ic('i-help')} طريقة الاستخدام</h4>
     <p class="pd-howto">${esc(p.howto)}</p>
     <div class="pd-buy">
@@ -219,11 +219,11 @@ SHEETS.product = function (id) {
 SHEETS.collections = function () {
   const body = `<p class="sheet-lead">وفّري أكثر مع مجموعات مختارة بعناية تناسب روتينك اليومي، كل ما تحتاجينه في مكان واحد.</p>
     ${COLLECTIONS.map(c => `<div class="set-card">
-      <div class="set-media">${art(c.art)}${c.badge ? `<span class="badge" style="top:4px;left:4px;font-size:7.5px;padding:2px 5px">${esc(c.badge)}</span>` : ''}</div>
+      <div class="set-media">${media(c)}${c.badge ? `<span class="badge" style="top:4px;left:4px;font-size:7.5px;padding:2px 5px">${esc(c.badge)}</span>` : ''}</div>
       <div class="set-copy">
         <h4>${esc(c.name)}</h4>
         <p>${esc(c.short)}</p>
-        <div class="set-prices"><span class="price">${money(c.price)}</span><span class="old-price">${c.old} ر.س</span></div>
+        <div class="set-prices"><span class="price">${money(c.price)}</span>${c.old > c.price ? `<span class="old-price">${c.old} ر.س</span>` : ''}</div>
         <button type="button" class="btn btn-primary btn-sm" data-action="add-collection" data-id="${c.id}">${ic('i-plus')} أضيفي المجموعة للسلة</button>
       </div>
     </div>`).join('')}

@@ -2,14 +2,17 @@
 
 /* ---------- PRODUCTS ---------- */
 function renderProducts() {
+  const sec = SITE.sections;
+  const h = SITE.hero;
+  const heroTitle = [esc(h.title1), esc(h.title2)].filter(Boolean).join('<br>');
   return `
   <div class="hero hero-products">
     ${PETALS}
-    <div class="hero-art">${art('art-hero')}</div>
+    <div class="hero-art">${media({ art: h.art, img: h.img, name: 'صورة القسم الرئيسي' })}</div>
     <div class="hero-copy">
-      <span class="eyebrow">${ic('i-sparkle')} روتين اليوم</span>
-      <h1>منتجات العناية<br>التي تحبينها</h1>
-      <p>اختاري من مجموعتنا المختارة لبشرة أكثر صحة وإشراقاً.</p>
+      <span class="eyebrow">${ic('i-sparkle')} ${esc(sec.productsBadge)}</span>
+      <h1>${heroTitle}</h1>
+      <p>${esc(sec.productsSubtitle)}</p>
     </div>
   </div>
 
@@ -52,9 +55,10 @@ function bannerHTML() {
   const i = ((ui.banner % BANNERS.length) + BANNERS.length) % BANNERS.length;
   const b = BANNERS[i];
   let artEl = '';
-  if (b.art === 'hero') artEl = `<div class="banner-art">${art('art-hero')}</div>`;
-  else if (b.art === 'heart') artEl = `<div class="banner-art heart">${art('art-heart')}</div>`;
-  else artEl = `<div class="banner-art gift">${art('art-gift')}</div>`;
+  if (b.img) artEl = `<div class="banner-art">${media(b)}</div>`;
+  else if (b.art === 'art-heart') artEl = `<div class="banner-art heart">${art(b.art)}</div>`;
+  else if (b.art === 'art-gift') artEl = `<div class="banner-art gift">${art(b.art)}</div>`;
+  else artEl = `<div class="banner-art">${art(b.art)}</div>`;
   return `<div class="banner">
     <div class="banner-slide" data-banner="${i}">
       ${artEl}
@@ -90,7 +94,8 @@ function productsAreaHTML() {
     title = 'كل المنتجات';
     headAction = `<button type="button" class="link-btn" data-action="collapse-products">الأكثر مبيعاً ${ic('i-chev-left')}</button>`;
   } else {
-    items = BEST_IDS.map(id => list.find(p => p.id === id)).filter(Boolean);
+    const bid = bestSellerIds();
+    items = bid.map(id => list.find(p => p.id === id)).filter(Boolean);
     title = 'الأكثر مبيعاً';
     headAction = `<button type="button" class="link-btn" data-action="show-all-products">عرض الكل ${ic('i-chev-left')}</button>`;
   }
@@ -125,32 +130,36 @@ function afterProductsRender() {
 
 /* ---------- 3D SHOWROOM ---------- */
 function renderShowroom() {
-  const v = VIEWS_3D[ui.view3d];
+  const sec = SITE.sections;
+  const v = VIEWS_3D[ui.view3d] || VIEWS_3D[0];
+  const fp = PRODUCTS.find(p => p.id === 'cream') || PRODUCTS[0] || { id: 'cream', name: 'كريم النهار', short: 'لحماية وإشراقة تدوم', price: 129, rating: 4.8 };
+  const h = SITE.hero;
+  const heroTitle = [esc(sec.showroomTitle1), esc(sec.showroomTitle2)].filter(Boolean).join('<br>');
   return `
   <div class="hero hero-3d">
     ${PETALS}
     <div class="hero-art">
       <span class="ring"></span>
-      ${art('art-heart')}
+      ${media({ art: h.art, img: h.img, name: 'صورة القسم الرئيسي' })}
       <span class="badge-3d">3D</span>
     </div>
     <div class="hero-copy">
-      <span class="eyebrow">${ic('i-sparkle')} روتين اليوم</span>
-      <h1>اكتشفي منتجاتك<br>بتجربة ثلاثية الأبعاد</h1>
-      <p>دوري، اقتربي، واستكشفي كل تفصيلة وكأنك تمسكين المنتج بيدك.</p>
+      <span class="eyebrow">${ic('i-sparkle')} ${esc(sec.showroomBadge)}</span>
+      <h1>${heroTitle}</h1>
+      <p>${esc(sec.showroomSubtitle)}</p>
     </div>
   </div>
 
   <section class="viewer card" aria-label="عارض المنتج ثلاثي الأبعاد">
     <div class="viewer-top">
       <div class="viewer-title">
-        <h3>كريم النهار</h3>
-        <p class="sub">لحماية وإشراقة تدوم</p>
-        ${starsHTML(4.8, null)}
-        <div class="price">129 <small>ر.س</small></div>
+        <h3>${esc(fp.name || 'كريم النهار')}</h3>
+        <p class="sub">${esc(fp.short || '')}</p>
+        ${starsHTML(fp.rating || 4.8, null)}
+        <div class="price">${(fp.price != null ? fp.price : 0)} <small>ر.س</small></div>
         <div class="viewer-actions">
-          <button type="button" class="mini-chip" data-action="open-product" data-id="cream">${ic('i-bag')} عرض المنتج</button>
-          <button type="button" class="mini-chip" data-action="add-cart" data-id="cream">${ic('i-plus')} أضيفي للسلة</button>
+          <button type="button" class="mini-chip" data-action="open-product" data-id="${esc(fp.id || 'cream')}">${ic('i-bag')} عرض المنتج</button>
+          <button type="button" class="mini-chip" data-action="add-cart" data-id="${esc(fp.id || 'cream')}">${ic('i-plus')} أضيفي للسلة</button>
         </div>
       </div>
       <span class="pill-3d">${ic('i-cube')} 3D</span>
@@ -208,7 +217,7 @@ function orderMiniHTML(o) {
   const names = o.items.map(i => (getItem(i.id) || {}).name).filter(Boolean).slice(0, 2).join(' + ');
   const more = o.items.length > 2 ? ' وغيرها' : '';
   return `<div class="order-mini card">
-    <div class="order-media">${art(firstArtOfOrder(o))}<span class="mini-count">${count}</span></div>
+    <div class="order-media">${media(firstItemOfOrder(o))}<span class="mini-count">${count}</span></div>
     <div class="order-main">
       <span class="order-status ${delivered ? '' : 'processing'}">${delivered ? ic('i-check-circle') : ic('i-clock')} ${orderStatusLabel(o.status)}</span>
       <div class="count">${count} ${count === 1 ? 'منتج' : 'منتجات'} · ${esc(names)}${more}</div>
@@ -293,6 +302,11 @@ function renderAccount() {
       <button type="button" class="setting-row" data-action="open-help">
         <span class="setting-ico">${ic('i-help')}</span>
         <span class="setting-txt"><b>المساعدة والدعم</b><small>نحن هنا لمساعدتك دائمًا</small></span>
+        ${ic('i-chev-left', 'chev')}
+      </button>
+      <button type="button" class="setting-row" data-action="open-admin">
+        <span class="setting-ico">${ic('i-sliders')}</span>
+        <span class="setting-txt"><b>لوحة تحكم الموقع</b><small>تعديل الأقسام والمنتجات والصور وتنشر التغييرات فوراً</small></span>
         ${ic('i-chev-left', 'chev')}
       </button>
     </div>

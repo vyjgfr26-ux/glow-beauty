@@ -118,11 +118,12 @@ function totals() {
 }
 function ordersSorted() { return state.orders.slice(); }
 function orderStatusLabel(status) { return status === 'delivered' ? 'تم التوصيل' : 'قيد التجهيز'; }
-function firstArtOfOrder(o) {
-  const first = o.items && o.items[0];
+function firstItemOfOrder(o) {
+  const first = o && o.items && o.items[0];
   const it = first ? getItem(first.id) : null;
-  return it ? it.art : 'art-gift';
+  return it || { art: 'art-gift', img: '', name: '' };
 }
+function firstArtOfOrder(o) { return firstItemOfOrder(o).art || 'art-gift'; }
 function profileInitial(name) {
   const n = String(name || 'س').trim();
   return n ? n.charAt(0) : 'س';
