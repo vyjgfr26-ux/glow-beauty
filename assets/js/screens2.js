@@ -304,11 +304,11 @@ function renderAccount() {
         <span class="setting-txt"><b>المساعدة والدعم</b><small>نحن هنا لمساعدتك دائمًا</small></span>
         ${ic('i-chev-left', 'chev')}
       </button>
-      <button type="button" class="setting-row" data-action="open-admin">
+      ${APP_DISTRIBUTION === 'web' ? `<button type="button" class="setting-row" data-action="open-admin">
         <span class="setting-ico">${ic('i-sliders')}</span>
         <span class="setting-txt"><b>لوحة تحكم الموقع</b><small>تعديل الأقسام والمنتجات والصور وتنشر التغييرات فوراً</small></span>
         ${ic('i-chev-left', 'chev')}
-      </button>
+      </button>` : ''}
     </div>
   </section>`;
 }

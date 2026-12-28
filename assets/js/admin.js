@@ -103,7 +103,8 @@ function logoutAdmin() {
   ADMIN.draft = null;
   ADMIN.dirty = false;
   ADMIN.tab = 'home';
-  closeAdmin(true);
+  if (APP_DISTRIBUTION === 'admin') openAdmin();
+  else closeAdmin(true);
   toast('تم تسجيل الخروج من لوحة التحكم');
 }
 function closeAdmin(restore = true) {
@@ -136,7 +137,7 @@ function adminHTML() {
         <div class="admin-brand"><span class="brand-mark"><svg viewBox="0 0 40 40"><use href="#emblem"/></svg></span><b>لوحة التحكم</b><button type="button" class="mini-btn" data-aaction="admin-logout">تسجيل الخروج</button></div>
         <div class="admin-top-actions">
           <span class="admin-dirty">${ADMIN.busy ? 'جارٍ النشر…' : ADMIN.dirty ? '● تغييرات غير منشورة' : '✓ محفوظة'}</span>
-          <button type="button" class="btn btn-ghost btn-sm" data-aaction="admin-view">عرض الموقع</button>
+          ${APP_DISTRIBUTION === 'admin' ? `<a class="btn btn-ghost btn-sm" href="https://vyjgfr26-ux.github.io/glow-beauty/">عرض الموقع</a>` : `<button type="button" class="btn btn-ghost btn-sm" data-aaction="admin-view">عرض الموقع</button>`}
           <button type="button" class="btn btn-primary btn-sm" data-aaction="admin-save" ${ADMIN.busy ? 'disabled' : ''}>حفظ ونشر</button>
         </div>
       </div>
@@ -156,7 +157,7 @@ function loginAdminHTML() {
         <div class="admin-field"><label>رمز الدخول</label><input class="input" id="adminPassInput" type="password" autocomplete="off" value=""></div>
         ${ADMIN.loginError ? `<div class="admin-error">${esc(ADMIN.loginError)}</div>` : ''}
         <button type="button" class="btn btn-primary btn-block" data-aaction="admin-login">دخول إلى لوحة التحكم</button>
-        <button type="button" class="btn btn-ghost btn-block" data-aaction="admin-close">العودة إلى المتجر</button>
+        ${APP_DISTRIBUTION === 'admin' ? '' : `<button type="button" class="btn btn-ghost btn-block" data-aaction="admin-close">العودة إلى المتجر</button>`}
       </div>
     </div>`;
 }

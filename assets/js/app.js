@@ -475,7 +475,7 @@ function onClick(e) {
     case 'open-notifications': openSheet('notifications'); break;
     case 'open-help': openSheet('help'); break;
     case 'open-rewards': openSheet('rewards'); break;
-    case 'open-admin': openAdmin(); break;
+    case 'open-admin': if (APP_DISTRIBUTION === 'web') openAdmin(); break;
 
     case 'qty-inc': setQty(el.dataset.id, 1); break;
     case 'qty-dec': setQty(el.dataset.id, -1); break;
@@ -629,13 +629,22 @@ function onKeydown(e) {
 
 /* ---------- bootstrap ---------- */
 function initApp() {
+  if (APP_DISTRIBUTION === 'admin') {
+    $('#app').hidden = true;
+    openAdmin();
+    loadRemoteSiteContent().then(changed => { if (changed) refreshAdminContent(); });
+    window.addEventListener('hashchange', () => {
+      if (location.hash !== '#admin') history.replaceState(null, '', '#admin');
+    });
+    return;
+  }
   document.addEventListener('click', onClick);
   document.addEventListener('input', onInput);
   document.addEventListener('submit', onSubmit);
   document.addEventListener('keydown', onKeydown);
   window.addEventListener('hashchange', () => {
     const s = location.hash.replace('#', '');
-    if (s === 'admin') { openAdmin(); return; }
+    if (s === 'admin') { if (APP_DISTRIBUTION === 'web') openAdmin(); else go(ui.screen); return; }
     if (typeof isAdminOpen === 'function' && isAdminOpen()) closeAdmin(false);
     if (SCREENS.includes(s) && s !== ui.screen) { closeSheet(); go(s); }
   });
@@ -646,7 +655,7 @@ function initApp() {
   renderScreen(ui.screen);
   updateCartBadge();
   manageBannerTimer();
-  if (start === 'admin') openAdmin();
+  if (start === 'admin' && APP_DISTRIBUTION === 'web') openAdmin();
   let syncing = false;
   async function syncPublished(background) {
     if (syncing || (background && (document.hidden || ADMIN.open || ui.sheet))) return;

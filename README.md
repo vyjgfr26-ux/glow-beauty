@@ -52,3 +52,16 @@ glow-beauty/
 6. اضغط «حفظ ونشر» — التغييرات تنشر على الموقع فورًا لكل الزوار.
 
 البيانات تُخزن على خادم Supabase (جدول `lamsa_content` + دوال RPC للتحقق من الرمز)، والموقع يستخدم المحتوى المُنشر تلقائيًا عند كل فتح مع الرجوع إلى الافتراضي عند الضغط على «استعادة الافتراضي».
+
+## تطبيقات أندرويد (APK)
+
+تطبيقان منفصلان بواجهة WebView محلية (يعملان دون اتصال بالإنترنت للواجهة، ويُزامنان المحتوى المنشور من Supabase):
+
+- **لمسة (المتجر):** [lamsa-store.apk](https://github.com/vyjgfr26-ux/glow-beauty/releases/download/v1.0.0/lamsa-store.apk) — `app.lamsa`
+- **إدارة لمسة (لوحة التحكم):** [lamsa-admin.apk](https://github.com/vyjgfr26-ux/glow-beauty/releases/download/v1.0.0/lamsa-admin.apk) — `app.lamsa.admin`
+
+لإعادة البناء (يتطلب Android SDK وJDK 17):
+
+```bash
+ANDROID_SDK_ROOT=/path/to/android-sdk LAMSA_KEYSTORE=/path/to/release.jks LAMSA_STOREPASS=... bash android/build-apks.sh
+```
